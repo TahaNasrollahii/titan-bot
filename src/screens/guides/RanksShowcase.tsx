@@ -116,6 +116,8 @@ export function RanksShowcase({ variant = 'hub' }: { variant?: 'hub' | 'article'
               key={rank.id}
               to="/guides/ranks"
               className="g-ranks__strip-item"
+              data-tier={rank.id}
+              style={{ '--rank-from': rank.from, '--rank-glow': rank.glow } as CSSProperties}
               onClick={() => haptic.tap()}
             >
               <span
@@ -125,12 +127,12 @@ export function RanksShowcase({ variant = 'hub' }: { variant?: 'hub' | 'article'
                 <span
                   className="rank-frame-wrap"
                   data-tier={rank.id}
-                  style={{ '--tier-glow': rank.glow } as CSSProperties}
+                  style={{ '--tier-glow': rank.glow, '--rank-from': rank.from } as CSSProperties}
                   aria-hidden
                 >
                   <span className="rank-frame-glow" />
                   <span className="rank-frame-ring">{getRingSVG(rank, uid)}</span>
-                  <span className="rank-avatar__picture g-tier-card__num num" style={{ fontSize: 15 }}>
+                  <span className="rank-avatar__picture g-tier-card__num num" style={{ fontSize: 16 }}>
                     {faDigits(index + 1)}
                   </span>
                   <span className="rank-frame-ornament">{getOrnamentSVGWrapper(rank, uid)}</span>
@@ -170,7 +172,7 @@ export function RanksShowcase({ variant = 'hub' }: { variant?: 'hub' | 'article'
                       <span
                         className="rank-frame-wrap"
                         data-tier={rank.id}
-                        style={{ '--tier-glow': rank.glow } as CSSProperties}
+                        style={{ '--tier-glow': rank.glow, '--rank-from': rank.from } as CSSProperties}
                         aria-hidden
                       >
                         <span className="rank-frame-glow" />

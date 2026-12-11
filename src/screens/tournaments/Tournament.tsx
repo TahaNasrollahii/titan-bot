@@ -9,7 +9,7 @@ import type { Region, Tournament as TournamentType } from '@/api/types';
 import { countdown, dateTime, faDigits, money, num, toman } from '@/lib/format';
 import { miniAppLink } from '@/lib/env';
 import { confirmDialog, haptic, openExternal, shareLink } from '@/lib/telegram';
-import { Avatar } from '@/ui/Avatar';
+import { RankAvatar } from '@/ui/RankAvatar';
 import { Button } from '@/ui/Button';
 import { StatusBadge } from '@/ui/cards';
 import { Empty, ErrorState } from '@/ui/Empty';
@@ -294,7 +294,7 @@ function Participants({ slug }: { slug: string }) {
     <div className="participants">
       {list.data.map(p => (
         <div key={p.id} className="participant">
-          <Avatar name={p.name} src={p.logo} seed={p.avatarSeed ?? p.id} size={34} />
+          <RankAvatar score={p.points} avatar={p.logo} avatarSeed={p.avatarSeed ?? p.id} size={36} />
           <strong>{p.name}</strong>
           {p.seed && <span className="badge num">#{faDigits(p.seed)}</span>}
         </div>

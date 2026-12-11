@@ -13,6 +13,7 @@ import { confirmDialog, haptic, shareLink } from '@/lib/telegram';
 import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
 import { ErrorState } from '@/ui/Empty';
+import { RankAvatar } from '@/ui/RankAvatar';
 import { Screen } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
 import { Skeleton } from '@/ui/Skeleton';
@@ -186,7 +187,7 @@ function TeamView({ team }: { team: TeamType }) {
               <div className="list">
                 {pendingInvitations.map(inv => (
                   <div key={inv.id} className="list-row">
-                    <Avatar name={inv.invitedUser.displayName} src={inv.invitedUser.avatar} seed={inv.invitedUser.avatarSeed} size={34} />
+                    <RankAvatar user={inv.invitedUser} size={34} />
                     <div className="list-row__body">
                       <div className="list-row__title ltr" style={{ textAlign: 'right' }}>
                         {inv.invitedUser.displayName}
@@ -216,7 +217,7 @@ function TeamView({ team }: { team: TeamType }) {
                   setSelected(member);
                 }}
               >
-                <Avatar name={member.user.displayName} src={member.user.avatar} seed={member.user.avatarSeed} size={42} presence={member.user.presence} />
+                <RankAvatar user={member.user} size={42} presence={member.user.presence} />
                 <div className="list-row__body">
                   <div className="list-row__title ltr" style={{ textAlign: 'right' }}>
                     {member.user.displayName} {self && <span className="text-xs muted">(تو)</span>}

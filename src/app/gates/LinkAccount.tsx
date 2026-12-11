@@ -1,13 +1,13 @@
 import { AnimatePresence, m } from 'motion/react';
-import { ChevronRight, KeyRound, MessageSquareText, Phone } from 'lucide-react';
+import { KeyRound, MessageSquareText, Phone } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError, errorText } from '@/api/client';
 import { telegramApi, type TelegramUser } from '@/api/endpoints';
 import { apply } from '@/auth/session';
 import { faDigits, toLatinDigits } from '@/lib/format';
-import { haptic, requestContact, tg } from '@/lib/telegram';
+import { haptic, requestContact, setBackButton, tg } from '@/lib/telegram';
 import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
 import { Icon3D } from '@/ui/Icon3D';
@@ -23,6 +23,15 @@ export function LinkAccount({ telegramUser }: { telegramUser: TelegramUser }) {
   const [mode, setMode] = useState<Mode>('intro');
   const [phone, setPhone] = useState('');
   const name = telegramUser.firstName || telegramUser.username;
+
+  const handleBack = useCallback(() => {
+    haptic.tap('light');
+    setMode(prev => (prev === 'code' ? 'phone' : 'intro'));
+  }, []);
+
+  useEffect(() => {
+    return setBackButton(mode !== 'intro', handleBack);
+  }, [mode, handleBack]);
 
   return (
     <div className="link">
@@ -66,11 +75,10 @@ export function LinkAccount({ telegramUser }: { telegramUser: TelegramUser }) {
             key="phone"
             phone={phone}
             setPhone={setPhone}
-            onBack={() => setMode('intro')}
             onSent={() => setMode('code')}
           />
         )}
-        {mode === 'code' && <CodeStep key="code" phone={phone} onBack={() => setMode('phone')} />}
+        {mode === 'code' && <CodeStep key="code" phone={phone} />}
       </AnimatePresence>
     </div>
   );
@@ -168,12 +176,10 @@ function Intro({ name, onUseAnother, onNeedsCode }: { name?: string; onUseAnothe
 function PhoneStep({
   phone,
   setPhone,
-  onBack,
   onSent,
 }: {
   phone: string;
   setPhone: (v: string) => void;
-  onBack: () => void;
   onSent: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -195,9 +201,6 @@ function PhoneStep({
 
   return (
     <m.form className="link__panel" onSubmit={submit} {...fade}>
-      <button type="button" className="link__back" onClick={onBack}>
-        <ChevronRight size={18} /> بازگشت
-      </button>
       <h1 className="link__title">شماره‌ی حساب تایتان</h1>
       <p className="link__lead">کد تأیید به این شماره پیامک می‌شود.</p>
       <label className="field">
@@ -220,7 +223,7 @@ function PhoneStep({
   );
 }
 
-function CodeStep({ phone, onBack }: { phone: string; onBack: () => void }) {
+function CodeStep({ phone }: { phone: string }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [resendIn, setResendIn] = useState(60);
@@ -256,9 +259,6 @@ function CodeStep({ phone, onBack }: { phone: string; onBack: () => void }) {
 
   return (
     <m.div className="link__panel" {...fade}>
-      <button type="button" className="link__back" onClick={onBack}>
-        <ChevronRight size={18} /> تغییر شماره
-      </button>
       <h1 className="link__title">کد تأیید</h1>
       <p className="link__lead">
         کد ۶ رقمی ارسال‌شده به <span className="ltr num">{faDigits(phone)}</span> را وارد کنید.

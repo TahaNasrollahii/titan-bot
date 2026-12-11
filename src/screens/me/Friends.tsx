@@ -7,7 +7,7 @@ import { meApi } from '@/api/endpoints';
 import type { Presence } from '@/api/types';
 import { faDigits } from '@/lib/format';
 import { confirmDialog } from '@/lib/telegram';
-import { Avatar } from '@/ui/Avatar';
+import { RankAvatar } from '@/ui/RankAvatar';
 import { Button } from '@/ui/Button';
 import { Empty, ErrorState } from '@/ui/Empty';
 import { Icon3D } from '@/ui/Icon3D';
@@ -69,7 +69,7 @@ export default function Friends() {
           <div className="list">
             {requests.data.map(r => (
               <div key={r.id} className="list-row">
-                <Avatar name={r.fromUser.displayName} src={r.fromUser.avatar} seed={r.fromUser.avatarSeed} size={40} />
+                <RankAvatar user={r.fromUser} size={40} />
                 <div className="list-row__body">
                   <div className="list-row__title ltr" style={{ textAlign: 'right' }}>
                     {r.fromUser.displayName}
@@ -113,7 +113,7 @@ export default function Friends() {
           <div className="list">
             {sorted.map(f => (
               <div key={f.id} className="list-row">
-                <Avatar name={f.displayName} src={f.avatar} seed={f.avatarSeed} size={42} presence={f.presence} />
+                <RankAvatar user={f} size={42} presence={f.presence} />
                 <div className="list-row__body">
                   <div className="list-row__title ltr" style={{ textAlign: 'right' }}>
                     {f.displayName}

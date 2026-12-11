@@ -98,16 +98,18 @@ export default function Tournaments() {
                 key={r.id}
                 to="/guides/ranks"
                 className="t-rank-pill"
+                data-tier={r.id}
+                style={{ '--rank-from': r.from, '--rank-glow': r.glow } as CSSProperties}
                 onClick={() => haptic.tap()}
               >
                 <span
-                  className="rank-avatar"
+                  className="rank-avatar t-rank-pill__avatar"
                   style={{ '--size': '44px', '--scale': 44 / 68 } as CSSProperties}
                 >
                   <span
                     className="rank-frame-wrap"
                     data-tier={r.id}
-                    style={{ '--tier-glow': r.glow } as CSSProperties}
+                    style={{ '--tier-glow': r.glow, '--rank-from': r.from } as CSSProperties}
                     aria-hidden
                   >
                     <span className="rank-frame-glow" />
@@ -116,7 +118,7 @@ export default function Tournaments() {
                     <span className="rank-frame-ornament">{getOrnamentSVGWrapper(r, uid)}</span>
                   </span>
                 </span>
-                <strong style={{ color: r.from }}>{FA_RANK_NAMES[r.id] ?? r.name}</strong>
+                <strong style={{ color: r.from }}>{FA_RANK_NAMES[r.id] ?? r.faName ?? r.name}</strong>
                 <span className="num">{r.pts}</span>
               </Link>
             );

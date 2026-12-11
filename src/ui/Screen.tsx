@@ -51,7 +51,7 @@ export function Screen({ title, back, fallback = '/', actions, noTabs, flush, ch
 
   return (
     <>
-      <TopBar title={title} actions={actions} scrolled={scrolled} onBack={showBack ? goBack : undefined} />
+      <TopBar title={title} actions={actions} scrolled={scrolled} />
       <m.main
         className={classes}
         initial={pushed ? { opacity: 0, x: -28 } : { opacity: 0, y: 6 }}

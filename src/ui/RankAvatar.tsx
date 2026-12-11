@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 
-import type { RankTier } from '@/api/types';
+import type { Presence, RankTier } from '@/api/types';
 import { media } from '@/lib/media';
 import { DefaultAvatar, getOrnamentSVGWrapper, getRingSVG, getTierByScore, rankFromApi } from '@/lib/ranks';
 
@@ -15,6 +15,7 @@ export interface RankAvatarProps {
   size?: number;
   avatar?: string | null;
   avatarSeed?: number | null;
+  presence?: Presence;
   tuckOrnament?: boolean;
   className?: string;
 }
@@ -29,6 +30,7 @@ export function RankAvatar({
   size = 64,
   avatar,
   avatarSeed,
+  presence,
   tuckOrnament = false,
   className = '',
 }: RankAvatarProps) {
@@ -47,7 +49,7 @@ export function RankAvatar({
       <span
         className={`rank-frame-wrap ${tuckOrnament ? 'rank-frame-wrap--tuck' : ''}`.trim()}
         data-tier={rank.id}
-        style={{ '--tier-glow': rank.glow } as CSSProperties}
+        style={{ '--tier-glow': rank.glow, '--rank-from': rank.from } as CSSProperties}
         aria-hidden
       >
         <span className="rank-frame-glow" />
@@ -57,6 +59,7 @@ export function RankAvatar({
         </span>
         <span className="rank-frame-ornament">{getOrnamentSVGWrapper(rank, uid)}</span>
       </span>
+      {presence && <span className="avatar__presence" data-presence={presence} style={{ zIndex: 6 }} />}
     </span>
   );
 }
