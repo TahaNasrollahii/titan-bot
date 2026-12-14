@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -21,10 +21,14 @@ export function PaymentReturn() {
 
   return (
     <div className="gate">
-      <div className="empty__art" style={paid ? { color: 'var(--green)' } : undefined}>
-        {paid ? <CircleCheck size={44} /> : <CircleX size={44} />}
+      <div className="empty__art">
+        <img
+          src={paid ? '/stickers/order-confirmed.webp' : '/stickers/order-cancelled.webp'}
+          alt=""
+          style={{ width: 92, height: 92, objectFit: 'contain' }}
+        />
       </div>
-      <h1 className="gate__title">{paid ? 'پرداخت موفق بود' : 'پرداخت انجام نشد'}</h1>
+      <h1 className="gate__title">{paid ? 'سفارش شما تأیید شد!' : 'پرداخت انجام نشد'}</h1>
       <p className="gate__text">در حال بازگشت به تایتان در تلگرام…</p>
       <a className="btn btn--primary btn--lg" href={link}>
         <Send size={20} />

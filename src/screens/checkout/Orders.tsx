@@ -55,7 +55,19 @@ export default function Orders() {
                     {toman(order.total)}
                   </div>
                 </div>
-                <span className="badge" style={{ color: status.tone, background: `color-mix(in srgb, ${status.tone} 14%, transparent)` } as CSSProperties}>
+                <span
+                  className="badge"
+                  style={
+                    {
+                      color: status.tone,
+                      background: `color-mix(in srgb, ${status.tone} 14%, transparent)`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    } as CSSProperties
+                  }
+                >
+                  <Icon3D name={status.clay} size={15} />
                   {status.label}
                 </span>
               </Link>

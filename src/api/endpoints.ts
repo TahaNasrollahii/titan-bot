@@ -14,6 +14,7 @@ import type {
   FriendRequest,
   Game,
   GameAccount,
+  GameAccountCategory,
   Guide,
   GuideCategory,
   GuideSummary,
@@ -132,9 +133,13 @@ export const meApi = {
 };
 
 export interface GameAccountInput {
+  category?: GameAccountCategory;
   title: string;
   username: string;
   password?: string;
+  backupCode?: string;
+  clearBackupCode?: boolean;
+  twoFactorDisabled?: boolean;
   game?: string | null;
   credentialType?: string;
 }
@@ -200,8 +205,15 @@ export const cartApi = {
 };
 
 export const ordersApi = {
-  checkout: (paymentMethod: PaymentMethod, gameAccount?: number | null) =>
-    api<CheckoutResponse>('orders/checkout/', { method: 'POST', body: { paymentMethod, gameAccount } }),
+  checkout: (paymentMethod: PaymentMethod, gameAccount?: number | null, backupCode?: string) =>
+    api<CheckoutResponse>('orders/checkout/', {
+      method: 'POST',
+      body: {
+        paymentMethod,
+        gameAccount,
+        ...(backupCode && backupCode.trim() ? { backupCode: backupCode.trim() } : {}),
+      },
+    }),
   list: () => api<Paginated<Order>>('me/orders/', { query: { page_size: 50 } }),
   get: (number: string) => api<Order>(`me/orders/${encodeURIComponent(number)}/`),
   cancel: (number: string) => api<Order>(`me/orders/${encodeURIComponent(number)}/cancel/`, { method: 'POST' }),

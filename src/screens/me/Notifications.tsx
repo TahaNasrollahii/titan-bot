@@ -11,12 +11,24 @@ import { keys } from '@/lib/queries';
 import { haptic } from '@/lib/telegram';
 import { Button } from '@/ui/Button';
 import { Empty, ErrorState } from '@/ui/Empty';
-import { Icon3D } from '@/ui/Icon3D';
+import { Icon3D, type Icon3DName } from '@/ui/Icon3D';
 import { Screen } from '@/ui/Screen';
 import { SkeletonList } from '@/ui/Skeleton';
 import { toast } from '@/ui/Toast';
 
 import './me.css';
+
+function orderNotifSticker(n: Notification): Icon3DName | null {
+  if (n.kind !== 'order') return null;
+  const key = String(n.data?.order_status ?? n.data?.orderStatus ?? '').trim().toLowerCase();
+  if (key === 'confirmed' || key === 'paid') return 'check-mark-button';
+  if (key === 'processing') return 'rocket';
+  if (key === 'completed') return 'party-popper';
+  if (key === 'cancelled' || key === 'failed') return 'cross-mark';
+  if (key === 'refunded') return 'money-bag';
+  if (key === 'pending' || key === 'pending_payment') return 'hourglass-not-done';
+  return 'package';
+}
 
 /** Same mapping as the bot's notification buttons (titan-back apps/telegram/services.notification_path). */
 function routeFor(n: Notification): string | null {
@@ -164,6 +176,11 @@ export default function Notifications() {
                 }}
               >
                 <span className="notif__dot" />
+                {orderNotifSticker(n) && (
+                  <span style={{ flexShrink: 0, marginTop: 2 }}>
+                    <Icon3D name={orderNotifSticker(n)!} size={28} />
+                  </span>
+                )}
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <strong>{n.title}</strong>
                   {n.body && <p>{n.body}</p>}

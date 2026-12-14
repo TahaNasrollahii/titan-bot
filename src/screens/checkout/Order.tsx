@@ -7,6 +7,7 @@ import { errorText } from '@/api/client';
 import { ordersApi } from '@/api/endpoints';
 import type { Order as OrderType } from '@/api/types';
 import { dateTime, faDigits, toman } from '@/lib/format';
+import { getCategoryConfig } from '@/lib/gameAccounts';
 import { keys } from '@/lib/queries';
 import { confirmDialog, haptic } from '@/lib/telegram';
 import { Button } from '@/ui/Button';
@@ -80,7 +81,6 @@ export default function Order() {
 
   const o = order.data;
   const status = ORDER_STATUS[o.status];
-  const Icon = status.icon;
   const step = stepOf(o.status);
   const awaitingGateway = o.status === 'pending_payment' && params.get('pay') === '1';
 
@@ -89,7 +89,7 @@ export default function Order() {
       <div className="order-status" style={{ '--tone': status.tone } as CSSProperties}>
         {celebrate.current && o.status !== 'pending_payment' && <Confetti />}
         <span className="order-status__icon">
-          <Icon size={36} className={o.status === 'processing' ? 'spin-slow' : undefined} />
+          <img src={status.stickerSrc} alt={status.label} className="order-status__sticker" />
         </span>
         <h1>{awaitingGateway ? 'منتظر پرداخت در درگاه…' : status.label}</h1>
         <p>{awaitingGateway ? 'پرداخت را در مرورگر کامل کن؛ وضعیت این‌جا خودکار به‌روز می‌شود.' : status.text}</p>
@@ -138,7 +138,10 @@ export default function Order() {
                 <Gamepad2 size={18} />
               </span>
               <div className="list-row__body">
-                <div className="list-row__title">{o.gameAccountTitle || 'اکانت بازی'}</div>
+                <div className="list-row__title">
+                  {o.gameAccountTitle || 'اکانت بازی'}
+                  {o.gameAccountCategory ? ` · ${getCategoryConfig(o.gameAccountCategory).shortLabel}` : ''}
+                </div>
                 <div className="list-row__sub ltr" style={{ textAlign: 'right' }}>
                   {o.gameAccountUsername}
                 </div>

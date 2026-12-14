@@ -1,117 +1,205 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Save } from 'lucide-react';
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router';
 
 import { ApiError, errorText } from '@/api/client';
 import { gameAccountsApi } from '@/api/endpoints';
-import type { CredentialType, GameAccount } from '@/api/types';
+import type { CredentialType, GameAccount, GameAccountCategory } from '@/api/types';
+import {
+  ACCOUNT_CATEGORIES,
+  getCategoryConfig,
+  resolveAccountCategory,
+} from '@/lib/gameAccounts';
+import { haptic } from '@/lib/telegram';
 import { Button } from '@/ui/Button';
-import { Segmented } from '@/ui/Segmented';
 import { toast } from '@/ui/Toast';
 
-const ID_ONLY: CredentialType[] = ['supercell_id', 'player_id'];
+import './me.css';
 
-const LABELS: Record<CredentialType, { user: string; placeholder: string }> = {
-  email_password: { user: 'ایمیل اکانت', placeholder: 'you@example.com' },
-  supercell_id: { user: 'ایمیل Supercell ID', placeholder: 'you@example.com' },
-  player_id: { user: 'آیدی بازیکن (Player ID)', placeholder: '5123456789' },
-};
+function initialCategoryFor(
+  account?: GameAccount,
+  defaultCategory?: GameAccountCategory,
+  credentialType?: CredentialType,
+): GameAccountCategory {
+  if (account) return resolveAccountCategory(account);
+  if (defaultCategory) return defaultCategory;
+  if (credentialType === 'supercell_id') return 'supercell';
+  if (credentialType === 'player_id') return 'player_id';
+  return 'epic_games';
+}
 
-/**
- * Add a game account, or edit ``account``. ``credentialType`` decides whether a password is needed; when
- * editing, a blank password keeps the one already saved.
- */
 export function GameAccountForm({
   account,
   credentialType,
+  defaultCategory,
+  allowedCategories,
+  requireBackupCode = false,
   game,
   onSaved,
 }: {
   account?: GameAccount;
   credentialType?: CredentialType;
+  defaultCategory?: GameAccountCategory;
+  allowedCategories?: GameAccountCategory[];
+  /** True when adding a PSN account directly inside Checkout (PSN backup code is mandatory there). */
+  requireBackupCode?: boolean;
   game?: string | null;
-  onSaved: (account: GameAccount) => void;
+  onSaved: (account: GameAccount, submittedBackupCode?: string) => void;
 }) {
   const queryClient = useQueryClient();
   const editing = Boolean(account);
-  const [kind, setKind] = useState<CredentialType>(
-    credentialType ?? (account && !account.hasPassword ? 'player_id' : 'email_password'),
+
+  const [showAllCats, setShowAllCats] = useState(false);
+  const [category, setCategory] = useState<GameAccountCategory>(() =>
+    initialCategoryFor(account, defaultCategory, credentialType),
   );
   const [title, setTitle] = useState(account?.title ?? '');
   const [username, setUsername] = useState(account?.username ?? '');
   const [password, setPassword] = useState('');
+  const [backupCode, setBackupCode] = useState('');
+  const [twoFactorDisabled, setTwoFactorDisabled] = useState(Boolean(account?.twoFactorDisabled));
   const [reveal, setReveal] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const idOnly = ID_ONLY.includes(kind);
-  const label = LABELS[kind];
+
+  const visibleCategories = useMemo(() => {
+    if (showAllCats || !allowedCategories || allowedCategories.length === 0) return ACCOUNT_CATEGORIES;
+    const filtered = ACCOUNT_CATEGORIES.filter(c => allowedCategories.includes(c.key));
+    return filtered.length > 0 ? filtered : ACCOUNT_CATEGORIES;
+  }, [showAllCats, allowedCategories]);
+
+  const catConfig = getCategoryConfig(category);
 
   const save = useMutation({
     mutationFn: () => {
+      const cleanBackup = backupCode.trim();
       const data = {
-        title: title.trim() || 'اکانت من',
+        category,
+        title: title.trim() || catConfig.defaultTitle,
         username: username.trim(),
-        password: idOnly ? undefined : password || undefined,
-        credentialType: kind,
+        password: catConfig.needsPassword ? password || undefined : '',
+        backupCode: catConfig.supportsBackupCode && cleanBackup ? cleanBackup : undefined,
+        twoFactorDisabled: catConfig.requiresTwoFactorOff ? twoFactorDisabled : false,
+        credentialType: catConfig.credentialType,
       };
       return account
         ? gameAccountsApi.update(account.id, data)
-        : gameAccountsApi.create({ ...data, game: game ?? null });
+        : gameAccountsApi.create({ ...data, game: game ?? catConfig.defaultGame });
     },
     onSuccess: saved => {
       void queryClient.invalidateQueries({ queryKey: ['game-accounts'] });
       toast.success(editing ? 'اکانت به‌روز شد' : 'اکانت ذخیره شد');
-      onSaved(saved);
+      onSaved(saved, category === 'psn' && backupCode.trim() ? backupCode.trim() : undefined);
     },
     onError: error => {
       if (error instanceof ApiError && Object.keys(error.errors).length) {
         setErrors(
-          Object.fromEntries(Object.entries(error.errors).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)])),
+          Object.fromEntries(
+            Object.entries(error.errors).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)]),
+          ),
         );
       } else toast.error(errorText(error));
     },
   });
 
-  // A new email account needs a password; an edited one keeps its saved password when left blank.
-  const needsPassword = !idOnly && !(editing && account?.hasPassword);
-  const valid = username.trim().length >= 3 && (!needsPassword || password.length >= 4);
+  const needsPassword = catConfig.needsPassword && !(editing && account?.hasPassword);
+  const needsBackupNow = category === 'psn' && requireBackupCode && !(editing && account?.hasBackupCode);
+  const needsTwoFactorTick = catConfig.requiresTwoFactorOff && !twoFactorDisabled;
+
+  const valid =
+    username.trim().length >= 3 &&
+    (!needsPassword || password.length >= 4) &&
+    (!needsBackupNow || backupCode.trim().length >= 4) &&
+    !needsTwoFactorTick;
 
   return (
     <form
       className="stack"
-      style={{ '--gap': '16px' } as CSSProperties}
+      style={{ '--gap': '14px' } as CSSProperties}
       onSubmit={e => {
         e.preventDefault();
         if (valid) save.mutate();
       }}
     >
-      {!credentialType && (
-        <Segmented<CredentialType>
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'email_password', label: 'ایمیل و رمز' },
-            { value: 'supercell_id', label: 'Supercell ID' },
-            { value: 'player_id', label: 'Player ID' },
-          ]}
+      <div>
+        <div className="section-head" style={{ marginBottom: 8 }}>
+          <span className="field__label">دسته‌بندی / پلتفرم اکانت</span>
+          {visibleCategories.length < ACCOUNT_CATEGORIES.length && (
+            <button
+              type="button"
+              className="section-link"
+              onClick={() => setShowAllCats(true)}
+              style={{ fontSize: 11.5 }}
+            >
+              همه‌ی دسته‌بندی‌ها
+            </button>
+          )}
+        </div>
+        <div className="cat-grid" role="radiogroup" aria-label="دسته‌بندی اکانت">
+          {visibleCategories.map(c => {
+            const active = category === c.key;
+            return (
+              <button
+                key={c.key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className="cat-chip"
+                style={{ '--cat-accent': c.accent } as CSSProperties}
+                onClick={() => {
+                  haptic.select();
+                  setCategory(c.key);
+                  setErrors({});
+                  setTwoFactorDisabled(account && resolveAccountCategory(account) === c.key ? Boolean(account.twoFactorDisabled) : false);
+                }}
+              >
+                <span className="cat-chip__icon">
+                  <img src={c.icon} alt="" />
+                </span>
+                <span className="cat-chip__meta">
+                  <strong>{c.shortLabel}</strong>
+                  <small>{c.gameTag}</small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="acct-hint">
+        <span>{catConfig.hint}</span>
+        {catConfig.twoFactorGuideHref && (
+          <Link to={catConfig.twoFactorGuideHref} className="acct-guide-link">
+            {catConfig.twoFactorGuideLabel} ←
+          </Link>
+        )}
+      </div>
+
+      <label className="field">
+        <span className="field__label">نام دلخواه (اختیاری)</span>
+        <input
+          className="input"
+          placeholder={`مثلاً ${catConfig.defaultTitle}`}
+          value={title}
+          maxLength={60}
+          onChange={e => setTitle(e.target.value)}
         />
-      )}
-      <label className="field">
-        <span className="field__label">نام دلخواه</span>
-        <input className="input" placeholder="مثلاً اکانت اصلی" value={title} maxLength={60} onChange={e => setTitle(e.target.value)} />
       </label>
+
       <label className="field">
-        <span className="field__label">{label.user}</span>
+        <span className="field__label">{catConfig.usernameLabel}</span>
         <input
           className="input ltr"
-          placeholder={label.placeholder}
+          placeholder={catConfig.usernamePlaceholder}
           autoComplete="off"
-          inputMode={kind === 'player_id' ? 'text' : 'email'}
+          inputMode={catConfig.inputMode}
           value={username}
           onChange={e => setUsername(e.target.value)}
         />
         {errors.username && <span className="field__error">{errors.username}</span>}
       </label>
-      {!idOnly && (
+
+      {catConfig.needsPassword && (
         <label className="field">
           <span className="field__label">رمز عبور اکانت</span>
           <div style={{ position: 'relative' }}>
@@ -136,11 +224,51 @@ export function GameAccountForm({
           {errors.password && <span className="field__error">{errors.password}</span>}
           <span className="text-xs muted">
             {editing && account?.hasPassword
-              ? 'برای تغییر رمز، رمز جدید را بنویس؛ خالی بماند، رمز قبلی حفظ می‌شود.'
+              ? 'برای تغییر رمز، رمز جدید را بنویس؛ خالی بماند رمز قبلی حفظ می‌شود.'
               : 'رمز رمزنگاری‌شده نگهداری می‌شود و فقط برای تحویل سفارش استفاده می‌شود.'}
           </span>
         </label>
       )}
+
+      {catConfig.supportsBackupCode && (
+        <label className="field">
+          <span className="field__label">
+            {catConfig.backupCodeLabel}{' '}
+            <small style={{ color: requireBackupCode ? 'var(--red-2)' : 'var(--amber)' }}>
+              {requireBackupCode ? '(الزامی برای سفارش)' : '(اختیاری در پروفایل)'}
+            </small>
+          </span>
+          <input
+            className="input ltr"
+            placeholder={
+              editing && account?.hasBackupCode
+                ? 'کد بکاپ ذخیره شده (برای تغییر کد جدید بنویس)'
+                : catConfig.backupCodePlaceholder
+            }
+            autoComplete="off"
+            value={backupCode}
+            onChange={e => setBackupCode(e.target.value)}
+          />
+          {errors.backupCode && <span className="field__error">{errors.backupCode}</span>}
+          <span className="text-xs muted">{catConfig.backupCodeHelp}</span>
+        </label>
+      )}
+
+      {catConfig.requiresTwoFactorOff && (
+        <label className="acct-check">
+          <input
+            type="checkbox"
+            checked={twoFactorDisabled}
+            onChange={e => {
+              haptic.select();
+              setTwoFactorDisabled(e.target.checked);
+            }}
+          />
+          <span>{catConfig.twoFactorCheckLabel}</span>
+        </label>
+      )}
+      {errors.twoFactorDisabled && <span className="field__error">{errors.twoFactorDisabled}</span>}
+
       <Button type="submit" size="lg" block disabled={!valid} loading={save.isPending} icon={<Save size={18} />}>
         {editing ? 'ذخیره‌ی تغییرات' : 'ذخیره‌ی اکانت'}
       </Button>
